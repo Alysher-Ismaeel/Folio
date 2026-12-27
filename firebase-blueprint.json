@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "defaultView": { "type": "string", "enum": ["list", "grid", "compact"] },
+        "editorWidth": { "type": "string", "enum": ["narrow", "normal", "wide"] },
+        "editorFontSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "sidebarCollapsed": { "type": "boolean" },
+        "rightPanelCollapsed": { "type": "boolean" },
+        "starterKitLoaded": { "type": "boolean" },
+        "recentSearches": { "type": "array", "description": "Up to 10 recent search strings." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "email", "theme", "defaultView", "createdAt", "updatedAt"]
+    },
+    "Notebook": {
+      "title": "Notebook",
+      "description": "Top-level collection grouping related folders and notes.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7 },
+        "icon": { "type": "string", "maxLength": 32 },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "isFavorite", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Nestable folder inside a notebook.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notebookId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "parentFolderId": { "type": "string", "maxLength": 128 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "notebookId", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Tag": {
+      "title": "Tag",
+      "description": "User-defined label with a custom hex color.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "color", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Rich-text note with plain-text mirror, links, and metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 240 },
+        "contentHtml": { "type": "string", "maxLength": 350000 },
+        "contentText": { "type": "string", "maxLength": 200000 },
+        "excerpt": { "type": "string", "maxLength": 320 },
+        "notebookId": { "type": "string", "maxLength": 128 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "tagIds": { "type": "array", "description": "Up to 20 tag IDs." },
+        "linkedNoteIds": { "type": "array", "description": "Up to 40 linked note IDs." },
+        "isPinned": { "type": "boolean" },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "isTrashed": { "type": "boolean" },
+        "trashedAt": { "type": "string", "format": "date-time" },
+        "sortOrder": { "type": "number" },
+        "wordCount": { "type": "number" },
+        "charCount": { "type": "number" },
+        "readingTimeMin": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "contentHtml", "contentText", "excerpt", "tagIds", "linkedNoteIds", "isPinned", "isFavorite", "isTrashed", "sortOrder", "wordCount", "charCount", "readingTimeMin", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Actionable task optionally linked to a note with due date and reminder.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "noteId": { "type": "string", "maxLength": 128 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "reminderAt": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "isCompleted": { "type": "boolean" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "priority", "isCompleted", "createdAt", "updatedAt"]
+    },
+    "Attachment": {
+      "title": "Attachment",
+      "description": "File attachment metadata, compact preview data, and extracted searchable text.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "size": { "type": "number" },
+        "description": { "type": "string", "maxLength": 500 },
+        "dataUrl": { "type": "string", "maxLength": 450000 },
+        "extractedText": { "type": "string", "maxLength": 100000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "name", "mimeType", "size", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and workspace preferences scoped strictly to the owning user."
+    },
+    "/users/{userId}/notebooks/{notebookId}": {
+      "schema": { "$ref": "#/entities/Notebook" },
+      "description": "User notebooks."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Nested folders inside user notebooks."
+    },
+    "/users/{userId}/tags/{tagId}": {
+      "schema": { "$ref": "#/entities/Tag" },
+      "description": "User-defined colored tags."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "User notes with rich text, plain-text mirror, and bidirectional link IDs."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "User tasks and reminders optionally linked to notes."
+    },
+    "/users/{userId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/Attachment" },
+      "description": "Note attachments with bounded preview data and searchable extracted text."
+    }
+  }
+}

@@ -1,0 +1,297 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and static validation primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptId(data, key) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() >= 1 && data[key].size() <= 128 && data[key].matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptTimestamp(data, key) {
+      return !(key in data) || data[key] == null || (data[key] is timestamp);
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isStringList(data, key, maxItems) {
+      return (key in data) && data[key] is list && data[key].size() <= maxItems && (data[key].size() == 0 || data[key][0] is string);
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['displayName', 'email', 'theme', 'defaultView', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'email', 'photoURL', 'theme', 'defaultView', 'editorWidth', 'editorFontSize', 'sidebarCollapsed', 'rightPanelCollapsed', 'starterKitLoaded', 'recentSearches', 'createdAt', 'updatedAt'])
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && isOptString(data, 'photoURL', 1000)
+        && data.theme in ['light', 'dark']
+        && data.defaultView in ['list', 'grid', 'compact']
+        && (!('editorWidth' in data) || data.editorWidth in ['narrow', 'normal', 'wide'])
+        && (!('editorFontSize' in data) || data.editorFontSize in ['sm', 'md', 'lg'])
+        && isOptBool(data, 'sidebarCollapsed')
+        && isOptBool(data, 'rightPanelCollapsed')
+        && isOptBool(data, 'starterKitLoaded')
+        && (!('recentSearches' in data) || (data.recentSearches is list && data.recentSearches.size() <= 10 && (data.recentSearches.size() == 0 || data.recentSearches[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotebook(data) {
+      return data.keys().hasAll(['title', 'isFavorite', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'coverImage', 'accentColor', 'icon', 'isFavorite', 'isArchived', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isOptString(data, 'description', 400)
+        && isOptString(data, 'coverImage', 500)
+        && (!('accentColor' in data) || data.accentColor == null || isValidHexColor(data.accentColor))
+        && isOptString(data, 'icon', 32)
+        && data.isFavorite is bool
+        && isOptBool(data, 'isArchived')
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['name', 'notebookId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'notebookId', 'parentFolderId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.notebookId)
+        && isOptId(data, 'parentFolderId')
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTag(data) {
+      return data.keys().hasAll(['name', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'color', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isValidHexColor(data.color)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll(['title', 'contentHtml', 'contentText', 'excerpt', 'tagIds', 'linkedNoteIds', 'isPinned', 'isFavorite', 'isTrashed', 'sortOrder', 'wordCount', 'charCount', 'readingTimeMin', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'contentHtml', 'contentText', 'excerpt', 'notebookId', 'folderId', 'tagIds', 'linkedNoteIds', 'isPinned', 'isFavorite', 'isArchived', 'isTrashed', 'trashedAt', 'sortOrder', 'wordCount', 'charCount', 'readingTimeMin', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() <= 240
+        && data.contentHtml is string && data.contentHtml.size() <= 350000
+        && data.contentText is string && data.contentText.size() <= 200000
+        && data.excerpt is string && data.excerpt.size() <= 320
+        && isOptId(data, 'notebookId')
+        && isOptId(data, 'folderId')
+        && isStringList(data, 'tagIds', 20)
+        && isStringList(data, 'linkedNoteIds', 40)
+        && data.isPinned is bool
+        && data.isFavorite is bool
+        && isOptBool(data, 'isArchived')
+        && data.isTrashed is bool
+        && isOptTimestamp(data, 'trashedAt')
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000000
+        && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 500000
+        && data.charCount is number && data.charCount >= 0 && data.charCount <= 350000
+        && data.readingTimeMin is number && data.readingTimeMin >= 0 && data.readingTimeMin <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'priority', 'isCompleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'noteId', 'dueDate', 'reminderAt', 'priority', 'isCompleted', 'completedAt', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 280
+        && isOptId(data, 'noteId')
+        && isOptString(data, 'dueDate', 32)
+        && isOptString(data, 'reminderAt', 40)
+        && data.priority in ['low', 'medium', 'high']
+        && data.isCompleted is bool
+        && isOptTimestamp(data, 'completedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttachment(data) {
+      return data.keys().hasAll(['noteId', 'name', 'mimeType', 'size', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['noteId', 'name', 'mimeType', 'size', 'description', 'dataUrl', 'extractedText', 'createdAt', 'updatedAt'])
+        && isValidId(data.noteId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.mimeType is string && data.mimeType.size() <= 120
+        && data.size is number && data.size >= 0 && data.size <= 5000000
+        && isOptString(data, 'description', 500)
+        && isOptString(data, 'dataUrl', 450000)
+        && isOptString(data, 'extractedText', 100000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Strict per-user isolated workspace
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'theme', 'defaultView', 'editorWidth', 'editorFontSize', 'sidebarCollapsed', 'rightPanelCollapsed', 'starterKitLoaded', 'recentSearches', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /notebooks/{notebookId} {
+        allow get: if isValidId(userId) && isValidId(notebookId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(notebookId)
+          && isValidNotebook(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(notebookId)
+          && isValidNotebook(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'coverImage', 'accentColor', 'icon', 'isFavorite', 'isArchived', 'sortOrder', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(notebookId);
+      }
+
+      match /folders/{folderId} {
+        allow get: if isValidId(userId) && isValidId(folderId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(folderId)
+          && isValidFolder(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(folderId)
+          && isValidFolder(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'notebookId', 'parentFolderId', 'sortOrder', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(folderId);
+      }
+
+      match /tags/{tagId} {
+        allow get: if isValidId(userId) && isValidId(tagId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tagId)
+          && isValidTag(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(tagId)
+          && isValidTag(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(tagId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNote(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNote(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'contentHtml', 'contentText', 'excerpt', 'notebookId', 'folderId', 'tagIds', 'linkedNoteIds', 'isPinned', 'isFavorite', 'isArchived', 'isTrashed', 'trashedAt', 'sortOrder', 'wordCount', 'charCount', 'readingTimeMin', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(noteId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'noteId', 'dueDate', 'reminderAt', 'priority', 'isCompleted', 'completedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+
+      match /attachments/{attachmentId} {
+        allow get: if isValidId(userId) && isValidId(attachmentId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(attachmentId)
+          && isValidAttachment(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(attachmentId)
+          && isValidAttachment(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'extractedText', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(attachmentId);
+      }
+    }
+  }
+}
