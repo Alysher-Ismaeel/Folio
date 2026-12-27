@@ -33,6 +33,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Moon,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
@@ -43,6 +44,7 @@ import {
   Sparkles,
   Star,
   Strikethrough,
+  Sun,
   Table as TableIcon,
   Trash2,
   Underline as UnderlineIcon,
@@ -59,7 +61,7 @@ import {
 } from '../lib/utils';
 import { Breadcrumbs } from './Breadcrumbs';
 import { Button, IconButton } from './ui';
-import type { BreadcrumbItem, EditorFontSize, EditorWidth, Note, Notebook, SaveStatus, Tag } from '../types';
+import type { BreadcrumbItem, EditorFontSize, EditorWidth, Note, Notebook, SaveStatus, Tag, ThemeMode } from '../types';
 
 const lowlight = createLowlight(common);
 
@@ -108,6 +110,8 @@ interface RichEditorProps {
   onNavigateNote: (noteId: string) => void;
   onUploadFile: (file: File) => void;
   onAiError: (msg: string) => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   onExternalInsertRef?: React.MutableRefObject<((html: string, mode?: 'insert' | 'replace') => void) | null>;
 }
 
@@ -147,6 +151,8 @@ export function RichEditor({
   onNavigateNote,
   onUploadFile,
   onAiError,
+  theme = 'light',
+  onToggleTheme,
   onExternalInsertRef,
 }: RichEditorProps) {
   const [slashOpen, setSlashOpen] = useState(false);
@@ -571,6 +577,21 @@ export function RichEditor({
           >
             {focusMode ? 'Exit focus' : 'Focus'}
           </button>
+
+          {onToggleTheme && (
+            <IconButton
+              size="sm"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-3.5 h-3.5" strokeWidth={1.6} />
+              ) : (
+                <Moon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              )}
+            </IconButton>
+          )}
 
           {/* Overflow menu for secondary actions */}
           <div ref={menuRef} className="relative">

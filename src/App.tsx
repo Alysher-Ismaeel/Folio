@@ -1711,6 +1711,8 @@ function FolioApp() {
               onNavigateNote={(id) => void handleOpenNote(id)}
               onUploadFile={(file) => void handleUploadAttachment(file)}
               onAiError={(msg) => notify(msg, 'error')}
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
               onExternalInsertRef={editorInsertRef}
             />
           ) : activeView.type === 'dashboard' ? (
